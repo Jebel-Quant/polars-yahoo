@@ -9,6 +9,8 @@ means a ``curl_cffi`` session is never used by two threads at once.
 
 from __future__ import annotations
 
+import atexit
+import numbers
 import queue
 import random
 import time
@@ -29,8 +31,23 @@ RETRIES = 3
 BACKOFF = 1.0
 
 
+def _is_number(value: object) -> bool:
+    """Return True for a real number that is not a bool."""
+    return isinstance(value, numbers.Real) and not isinstance(value, bool)
+
+
 def check_request_settings(timeout: float, retries: int, backoff: float) -> None:
-    """Raise ValueError unless ``timeout > 0``, ``retries >= 0`` and ``backoff >= 0``."""
+    """Check the request settings before any request is made.
+
+    Raises TypeError unless ``timeout`` and ``backoff`` are numbers and ``retries`` an
+    integer (``bool`` is rejected for all three), and ValueError unless ``timeout > 0``,
+    ``retries >= 0`` and ``backoff >= 0``.
+    """
+    for name, value in (("timeout", timeout), ("backoff", backoff)):
+        if not _is_number(value):
+            raise TypeError(f"{name} must be a number, got {value!r}")  # noqa: TRY003 - argument validation; a TypeError with context is the idiom
+    if not isinstance(retries, numbers.Integral) or isinstance(retries, bool):
+        raise TypeError(f"retries must be an integer, got {retries!r}")  # noqa: TRY003 - argument validation; a TypeError with context is the idiom
     if not timeout > 0:
         raise ValueError(f"timeout must be positive, got {timeout!r}")  # noqa: TRY003 - argument validation; a ValueError with context is the idiom
     if retries < 0:
@@ -64,6 +81,21 @@ def _new_session() -> Session:
 
 # Idle sessions. It grows to at most the number of requests that ran at the same time.
 _pool: queue.SimpleQueue[Session] = queue.SimpleQueue()
+
+
+def _close_pool() -> None:
+    """Close every idle pooled session; registered to run at interpreter exit."""
+    while True:
+        try:
+            session = _pool.get_nowait()
+        except queue.Empty:
+            return
+        close = getattr(session, "close", None)
+        if callable(close):
+            close()
+
+
+atexit.register(_close_pool)
 
 
 @contextmanager

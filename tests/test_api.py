@@ -6,6 +6,7 @@ import datetime as dt
 import queue
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from urllib.parse import unquote
 
 import polars as pl
@@ -13,7 +14,7 @@ import pytest
 from conftest import JAN2, JAN3, NOT_FOUND, FakeResponse, FakeSession, chart_payload
 
 import polars_yahoo as yh
-from polars_yahoo import _http
+from polars_yahoo import _download, _http
 
 
 def _quote_is_null() -> dict:
@@ -216,6 +217,27 @@ class TestHttp:
             assert first is not second
         assert session_factory.created == 2
 
+    def test_close_pool_closes_idle_sessions(self, monkeypatch):
+        """At exit every idle pooled session is closed and the pool is emptied."""
+
+        class Closable:
+            """A pooled session stand-in that records whether it was closed."""
+
+            closed = False
+
+            def close(self) -> None:
+                """Mark the session closed."""
+                self.closed = True
+
+        pool: queue.SimpleQueue = queue.SimpleQueue()
+        closable = [Closable(), Closable()]
+        for session in [*closable, object()]:  # a session without close() is left alone
+            pool.put(session)
+        monkeypatch.setattr(_http, "_pool", pool)
+        _http._close_pool()
+        assert all(s.closed for s in closable)
+        assert pool.empty()
+
     def test_new_session_impersonates_a_browser(self):
         """The real factory builds a curl_cffi session (no request is made)."""
         assert isinstance(_http._new_session(), _http._requests.Session)
@@ -296,6 +318,24 @@ class TestTicker:
         """Invalid timeout, retries or backoff raise ValueError before any request."""
         session = FakeSession({"AAPL": chart_payload([JAN2])})
         with pytest.raises(ValueError, match=match):
+            yh.Ticker("AAPL", session=session, **setting)
+        assert session.calls == []
+
+    @pytest.mark.parametrize(
+        ("setting", "match"),
+        [
+            ({"timeout": "5"}, "timeout must be a number"),
+            ({"timeout": True}, "timeout must be a number"),
+            ({"backoff": None}, "backoff must be a number"),
+            ({"retries": 1.5}, "retries must be an integer"),
+            ({"retries": True}, "retries must be an integer"),
+            ({"retries": "3"}, "retries must be an integer"),
+        ],
+    )
+    def test_rejects_request_settings_of_the_wrong_type(self, setting, match):
+        """Request settings of the wrong type raise TypeError before any request."""
+        session = FakeSession({"AAPL": chart_payload([JAN2])})
+        with pytest.raises(TypeError, match=match):
             yh.Ticker("AAPL", session=session, **setting)
         assert session.calls == []
 
@@ -412,6 +452,33 @@ class TestDownload:
         session = FakeSession({"NOPE": FakeResponse(404, NOT_FOUND)})
         with pytest.raises(yh.TickerNotFoundError):
             yh.download("NOPE", session=session, raise_errors=True)
+
+    def test_raise_errors_cancels_requests_not_yet_started(self):
+        """The first failure is raised at once, and requests still queued are cancelled.
+
+        The single worker is held by a blocker, so the queued request cannot start
+        while the failure is raised; that keeps the test free of timing races.
+        """
+        release = threading.Event()
+        failed: Future = Future()
+        failed.set_result(yh.TickerNotFoundError("NOPE"))
+        pool = ThreadPoolExecutor(max_workers=1)
+        try:
+            blocker = pool.submit(release.wait)
+            queued = pool.submit(lambda: pytest.fail("a cancelled request ran"))
+            with pytest.raises(yh.TickerNotFoundError):
+                _download._raise_first_failure(pool, [failed, queued])
+            assert queued.cancelled()
+        finally:
+            release.set()
+            pool.shutdown(wait=True)
+        assert blocker.done()
+
+    def test_raise_errors_without_failures_returns_every_symbol(self):
+        """raise_errors=True changes nothing when every symbol succeeds."""
+        session = FakeSession({"AAPL": chart_payload([JAN2]), "MSFT": chart_payload([JAN3])})
+        df = yh.download(["AAPL", "MSFT"], session=session, raise_errors=True)
+        assert df["ticker"].to_list() == ["AAPL", "MSFT"]
 
     def test_all_failed_gives_empty_frame(self):
         """If every symbol fails the result is empty but keeps its columns."""
