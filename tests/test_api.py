@@ -221,9 +221,12 @@ class TestHttp:
         """At exit every idle pooled session is closed and the pool is emptied."""
 
         class Closable:
+            """A pooled session stand-in that records whether it was closed."""
+
             closed = False
 
             def close(self) -> None:
+                """Mark the session closed."""
                 self.closed = True
 
         pool: queue.SimpleQueue = queue.SimpleQueue()
