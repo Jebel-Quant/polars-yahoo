@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import warnings
 from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 
 import polars as pl
 
@@ -21,18 +21,25 @@ def _normalise(tickers: str | Iterable[str]) -> list[str]:
     return list(dict.fromkeys(s.strip().upper() for s in items if s and s.strip()))
 
 
-def _collect(symbols: list[str], outcomes: list[pl.DataFrame | YahooError], raise_errors: bool) -> list[pl.DataFrame]:
-    """Keep the frames that arrived; warn about (or raise) the failures."""
+def _collect(symbols: list[str], outcomes: list[pl.DataFrame | YahooError]) -> list[pl.DataFrame]:
+    """Keep the frames that arrived and warn about the failures."""
     frames: list[pl.DataFrame] = []
     for symbol, outcome in zip(symbols, outcomes, strict=True):
         if isinstance(outcome, YahooError):
-            if raise_errors:
-                raise outcome
             # stacklevel=3: attribute the warning to download()'s caller.
             warnings.warn(f"skipping {symbol}: {outcome}", stacklevel=3)
         else:
             frames.append(outcome)
     return frames
+
+
+def _raise_first_failure(pool: ThreadPoolExecutor, futures: list[Future[pl.DataFrame | YahooError]]) -> None:
+    """Raise the first failure to complete, cancelling the requests that have not started."""
+    for future in as_completed(futures):
+        outcome = future.result()
+        if isinstance(outcome, YahooError):
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise outcome
 
 
 def _stack(frames: list[pl.DataFrame], interval: str) -> pl.DataFrame:
@@ -72,9 +79,10 @@ def download(
     time. Intraday timestamps of symbols on different time zones are
     converted to UTC so they can share one column.
 
-    A symbol that fails is skipped with a warning, or raised when
-    ``raise_errors`` is true. Passing ``session`` runs the requests one after
-    another, because a single session must not be shared across threads.
+    A symbol that fails is skipped with a warning. With ``raise_errors`` the
+    first failure to arrive is raised at once: requests not yet started are
+    cancelled, and only those already in flight are waited for. Passing
+    ``session`` runs the requests one after another, because a single session must not be shared across threads.
     ``timeout``, ``retries`` and ``backoff`` apply to every request, as for
     :class:`Ticker`.
     """
@@ -95,6 +103,9 @@ def download(
 
     workers = 1 if session is not None else max(1, min(max_workers, len(symbols)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        outcomes = list(pool.map(fetch, symbols))
+        futures = [pool.submit(fetch, symbol) for symbol in symbols]
+        if raise_errors:
+            _raise_first_failure(pool, futures)
+        outcomes = [future.result() for future in futures]
 
-    return _stack(_collect(symbols, outcomes, raise_errors), interval)
+    return _stack(_collect(symbols, outcomes), interval)

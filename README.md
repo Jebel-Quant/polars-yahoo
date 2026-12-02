@@ -93,6 +93,9 @@ print(adjusted.row(0))
   symbols that fail together in `download` don't all retry at the same moment.
   Retried are HTTP 429, any 5xx, and transport failures (timeout, DNS or connection error);
   other responses, such as a 404, are not.
+  A setting of the wrong type (say `retries=1.5`, or a `bool` for any of the three) raises
+  `TypeError`; an out-of-range value (`timeout <= 0`, a negative `retries` or `backoff`)
+  raises `ValueError`.
 
 ## Errors
 
@@ -101,7 +104,8 @@ All errors subclass `polars_yahoo.YahooError`:
 (HTTP 429 persisted after retries with exponential backoff), `NetworkError`
 (no HTTP response at all, after retries: timeout, DNS or connection failure; carries `reason`) and
 `ResponseError` (any other unusable response; carries `status` and `reason`).
-`download` skips failing symbols with a warning unless `raise_errors=True`.
+`download` skips failing symbols with a warning. With `raise_errors=True` it raises the
+first failure as soon as it arrives and cancels the requests that have not started yet.
 
 ## What is deliberately missing
 
