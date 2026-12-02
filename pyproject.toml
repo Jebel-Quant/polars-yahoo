@@ -55,8 +55,11 @@ test = [
 packages = ["src/polars_yahoo"]
 
 [project.urls]
-Homepage = "https://github.com/tschm/polars-yahoo"
-Repository = "https://github.com/tschm/polars-yahoo"
+Homepage = "https://github.com/jebel-quant/polars-yahoo"
+Repository = "https://github.com/jebel-quant/polars-yahoo"
+Documentation = "https://jebel-quant.github.io/polars-yahoo/"
+Changelog = "https://github.com/jebel-quant/polars-yahoo/blob/main/CHANGELOG.md"
+Issues = "https://github.com/jebel-quant/polars-yahoo/issues"
 
 [tool.bumpversion]
 current_version = "0.3.1"

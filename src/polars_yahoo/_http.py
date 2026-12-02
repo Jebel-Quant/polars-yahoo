@@ -12,7 +12,7 @@ from __future__ import annotations
 import queue
 import random
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Protocol
 from urllib.parse import quote
@@ -67,7 +67,7 @@ _pool: queue.SimpleQueue[Session] = queue.SimpleQueue()
 
 
 @contextmanager
-def pooled_session() -> Iterator[Session]:
+def pooled_session() -> Generator[Session]:
     """Lend an idle session from the pool, or a new one if none is idle, and return it afterwards."""
     try:
         session = _pool.get_nowait()
