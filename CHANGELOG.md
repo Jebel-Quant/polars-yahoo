@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.3.2] - 2026-12-01
+
+### Documentation
+- Add a monthly PyPI downloads badge (#52)
+
+### Maintenance
+- Expand the PyPI keywords to match the GitHub topics (#50)
+- Require Python >=3.11.5 and cross-check against yfinance in tests (#51)
+- Update rhiza to v1.13.0 (#54)
+- Chore(deps)(deps): Bump the github-actions group across 1 directory with 2 updates (#53)
+- Update rhiza to v1.14.0 (#56)
+- Update rhiza to v1.14.1 (#57)
+- Update rhiza to v1.14.2 (#58)
+- Remove Renovate config in favour of Dependabot (#59)
+- Update rhiza to v1.14.3 (#60)
+
 ## [0.3.1] - 2026-11-16
 
 ### Bug Fixes
