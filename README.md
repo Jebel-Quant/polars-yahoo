@@ -2,7 +2,7 @@
 
 [![PyPI version](https://badge.fury.io/py/polars-yahoo.svg)](https://pypi.org/project/polars-yahoo/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/jebel-quant/polars-yahoo/blob/main/LICENSE)
-[![Python versions](https://img.shields.io/badge/Python-3.11%20•%203.12%20•%203.13%20•%203.14-blue?logo=python)](https://www.python.org/)
+[![Python versions](https://img.shields.io/badge/Python-3.11%20•%203.12%20•%203.13%20•%203.14%20•%203.15-blue?logo=python)](https://www.python.org/)
 [![CI](https://github.com/jebel-quant/polars-yahoo/actions/workflows/rhiza_ci.yml/badge.svg?event=push)](https://github.com/jebel-quant/polars-yahoo/actions/workflows/rhiza_ci.yml)
 [![Coverage](https://jebel-quant.github.io/polars-yahoo/coverage-badge.svg)](https://jebel-quant.github.io/polars-yahoo/reports/html-coverage/)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg?logo=ruff)](https://github.com/astral-sh/ruff)
