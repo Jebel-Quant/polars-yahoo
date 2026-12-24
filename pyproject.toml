@@ -9,7 +9,7 @@ description = "Minimal Yahoo Finance price history as polars DataFrames"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.11.5"
+requires-python = ">=3.12"
 authors = [{ name = "Thomas Schmelzer" }]
 keywords = [
     "polars",
@@ -29,7 +29,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Topic :: Office/Business :: Financial :: Investment",
     "Typing :: Typed",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -38,7 +37,7 @@ classifiers = [
 dependencies = [
     # 0.17: security fixes
     "curl_cffi>=0.17",
-    "polars>=1.20",
+    "polars>=2.0.0",
 ]
 
 [dependency-groups]
