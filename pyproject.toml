@@ -61,6 +61,10 @@ Documentation = "https://jebel-quant.github.io/polars-yahoo/"
 Changelog = "https://github.com/jebel-quant/polars-yahoo/blob/main/CHANGELOG.md"
 Issues = "https://github.com/jebel-quant/polars-yahoo/issues"
 
+[tool.rhiza-task]
+# rhiza-task still defaults to 0.7.2; drop this pin once its default has caught up.
+pytest-rhiza = "pytest-rhiza==0.9.0"
+
 [tool.bumpversion]
 current_version = "0.3.2"
 tag = false
